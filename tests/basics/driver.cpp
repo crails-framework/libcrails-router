@@ -1,5 +1,6 @@
 #include <crails/router_base.hpp>
 #include <iostream>
+#include <map>
 
 #undef NDEBUG
 #include <cassert>
