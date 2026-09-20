@@ -30,6 +30,8 @@ namespace Crails
 
     typedef std::vector<Item> Items;
 
+    virtual ~RouterBase() = default;
+
     const Action* get_action(const std::string& uri, PARAMS& query_params) const
     {
       return get_action(std::string(), uri, query_params);
