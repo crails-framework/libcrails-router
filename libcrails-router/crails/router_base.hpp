@@ -11,7 +11,18 @@
 
 namespace Crails
 {
-  template<typename PARAMS, typename ACTION>
+  template<typename METHOD>
+  struct RouterMethod;
+
+  template<>
+  struct RouterMethod<std::string>
+  {
+    static const std::string& for_route(const std::string& method)   { return method; }
+    static const std::string& for_request(const std::string& method) { return method; }
+    static const std::string& name(const std::string& method)        { return method; }
+  };
+
+  template<typename PARAMS, typename ACTION, typename METHOD = std::string>
   class RouterBase
   {
   public:
@@ -20,7 +31,7 @@ namespace Crails
     struct Item
     {
       Action                   run;
-      std::string              method;
+      METHOD                   method;
       std::regex               regexp;
       std::vector<std::string> param_names;
       std::string              description;
@@ -34,17 +45,24 @@ namespace Crails
 
     const Action* get_action(const std::string& uri, PARAMS& query_params) const
     {
-      return get_action(std::string(), uri, query_params);
+      return find_action(METHOD(), uri, query_params);
     }
 
-    const Action* get_action(const std::string& method, const std::string& uri, PARAMS& query_params) const
+    template<typename VERB>
+    const Action* get_action(const VERB& method, const std::string& uri, PARAMS& query_params) const
+    {
+      return find_action(RouterMethod<METHOD>::for_request(method), uri, query_params);
+    }
+
+  private:
+    const Action* find_action(const METHOD& method, const std::string& uri, PARAMS& query_params) const
     {
       using namespace std;
       for (const Item& item : routes)
       {
         auto matches = sregex_iterator(uri.begin(), uri.end(), item.regexp);
 
-        if ((item.method == "" || item.method == method) &&
+        if ((item.method == METHOD() || item.method == method) &&
              distance(matches, sregex_iterator()) > 0)
         {
           smatch match = *matches;
@@ -62,22 +80,25 @@ namespace Crails
       return 0;
     }
 
+  public:
     RouterBase& match(const std::string& route, Action callback)
     {
       return match("", route, callback);
     }
 
-    RouterBase& match(const std::string& method, const std::string& route, Action callback)
+    template<typename VERB>
+    RouterBase& match(const VERB& method, const std::string& route, Action callback)
     {
       return match(++incremental_order, method, route, callback);
     }
 
-    RouterBase& match(short priority, const std::string& method, const std::string& route, Action callback)
+    template<typename VERB>
+    RouterBase& match(short priority, const VERB& method, const std::string& route, Action callback)
     {
       Item item;
 
       item_initialize_regex(item, '^' + full_route(route) + '$');
-      item.method      = method;
+      item.method      = RouterMethod<METHOD>::for_route(method);
       item.run         = callback;
       item.description = full_route(route);
       item.priority    = priority;
@@ -101,7 +122,7 @@ namespace Crails
     {
       std::string result;
       for (const Item& item : routes)
-        result += std::to_string(item.priority) + '\t' + item.method + '\t' + item.description + '\n';
+        result += std::to_string(item.priority) + '\t' + RouterMethod<METHOD>::name(item.method) + '\t' + item.description + '\n';
       return result;
     }
 
